@@ -126,9 +126,13 @@ class KronosTokenizer(nn.Module, PyTorchModelHubMixin):
         if half:
             x1 = x[0] # Assuming x is a tuple of indices if half is True
             x2 = x[1]
-            mask = 2 ** torch.arange(self.codebook_dim//2, device=x1.device, dtype=torch.long) # Create a mask for bit extraction
-            x1 = (x1.unsqueeze(-1) & mask) != 0 # Extract bits for the first half
-            x2 = (x2.unsqueeze(-1) & mask) != 0 # Extract bits for the second half
+            # The two sub-tokens are s1_bits and s2_bits wide, which equal codebook_dim // 2
+            # only when s1_bits == s2_bits. A shared half-width mask silently dropped the
+            # high bits of s1 and read s2 as wider than it is for asymmetric configurations.
+            mask_s1 = 2 ** torch.arange(self.s1_bits, device=x1.device, dtype=torch.long)
+            mask_s2 = 2 ** torch.arange(self.s2_bits, device=x2.device, dtype=torch.long)
+            x1 = (x1.unsqueeze(-1) & mask_s1) != 0 # Extract bits for the s1 sub-token
+            x2 = (x2.unsqueeze(-1) & mask_s2) != 0 # Extract bits for the s2 sub-token
             x = torch.cat([x1, x2], dim=-1) # Concatenate the bit representations
         else:
             mask = 2 ** torch.arange(self.codebook_dim, device=x.device, dtype=torch.long) # Create a mask for bit extraction
