@@ -1195,8 +1195,8 @@ def run_comprehensive_kronos_prediction(stock_code, stock_name, data_dir, pred_d
 
         # 6. 准备输入数据
         print("步骤6: 准备输入数据...")
-        x_df = df.loc[-lookback:, ['open', 'high', 'low', 'close', 'volume', 'amount']].reset_index(drop=True)
-        x_timestamp = df.loc[-lookback:, 'timestamps'].reset_index(drop=True)
+        x_df = df[['open', 'high', 'low', 'close', 'volume', 'amount']].iloc[-lookback:].reset_index(drop=True)
+        x_timestamp = df['timestamps'].iloc[-lookback:].reset_index(drop=True)
 
         # 生成未来日期
         last_historical_date = df['timestamps'].iloc[-1]
@@ -1226,7 +1226,7 @@ def run_comprehensive_kronos_prediction(stock_code, stock_name, data_dir, pred_d
         # 8. 使用多维度市场因素增强预测
         print("步骤8: 应用多维度市场因素增强预测...")
         enhanced_pred_df, enhancement_info = enhance_prediction_with_market_factors(
-            df.loc[-lookback:].reset_index(drop=True),
+            df.iloc[-lookback:].reset_index(drop=True),
             pred_df,
             stock_code,
             market_analyzer
@@ -1240,7 +1240,7 @@ def run_comprehensive_kronos_prediction(stock_code, stock_name, data_dir, pred_d
 
         # 10. 可视化结果
         print("步骤9: 生成综合版可视化图表...")
-        historical_df = df.loc[-lookback:].reset_index(drop=True)
+        historical_df = df.iloc[-lookback:].reset_index(drop=True)
         hist_prices, base_pred_prices = plot_comprehensive_prediction(
             historical_df, pred_df, future_dates, stock_code, stock_name, output_dir, enhancement_info
         )

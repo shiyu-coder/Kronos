@@ -1200,8 +1200,8 @@ def run_comprehensive_prediction_gui(stock_code, stock_name, data_dir, pred_days
 
         # 6. 准备输入数据
         update_progress("步骤6: 准备输入数据...")
-        x_df = df.loc[-lookback:, ['open', 'high', 'low', 'close', 'volume', 'amount']].reset_index(drop=True)
-        x_timestamp = df.loc[-lookback:, 'timestamps'].reset_index(drop=True)
+        x_df = df[['open', 'high', 'low', 'close', 'volume', 'amount']].iloc[-lookback:].reset_index(drop=True)
+        x_timestamp = df['timestamps'].iloc[-lookback:].reset_index(drop=True)
 
         # 生成未来日期 - 🎯 修复：只生成交易日
         last_historical_date = df['timestamps'].iloc[-1]
@@ -1233,7 +1233,7 @@ def run_comprehensive_prediction_gui(stock_code, stock_name, data_dir, pred_days
 
         # 🎯 新增：对基础预测进行合理性检查
         update_progress("步骤7.2: 验证预测结果合理性...")
-        historical_df_for_validation = df.loc[-lookback:].reset_index(drop=True)
+        historical_df_for_validation = df.iloc[-lookback:].reset_index(drop=True)
         validated_pred_df = validate_prediction_results(historical_df_for_validation, pred_df)
 
         # 🎯 新增：对基础预测进行平滑处理
@@ -1255,7 +1255,7 @@ def run_comprehensive_prediction_gui(stock_code, stock_name, data_dir, pred_days
         # 8. 使用多维度市场因素增强预测
         update_progress("步骤8: 应用多维度市场因素增强预测...")
         enhanced_pred_df, enhancement_info = enhance_prediction_with_market_factors(
-            df.loc[-lookback:].reset_index(drop=True),
+            df.iloc[-lookback:].reset_index(drop=True),
             adjusted_pred_df,  # 使用平滑调整后的预测结果
             stock_code,
             market_analyzer
@@ -1270,7 +1270,7 @@ def run_comprehensive_prediction_gui(stock_code, stock_name, data_dir, pred_days
 
         # 10. 生成预测图表
         update_progress("步骤10: 生成预测图表...")
-        historical_df = df.loc[-lookback:].reset_index(drop=True)
+        historical_df = df.iloc[-lookback:].reset_index(drop=True)
         chart_path = plot_optimized_prediction_gui(
             historical_df, adjusted_pred_df, enhanced_pred_df, future_dates,
             stock_code, stock_name, output_dir, enhancement_info
