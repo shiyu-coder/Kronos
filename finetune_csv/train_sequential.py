@@ -194,7 +194,10 @@ class SequentialTrainer:
                 zeta=arch.get('zeta', 0.05),
                 group_size=arch.get('group_size', 4)
             )
-        tokenizer = tokenizer.to(self.device)
+        # The tokenizer only produces targets here, it is never trained in this phase.
+        # finetune/train_predictor.py already does this; keeping the two trees in step
+        # matters as soon as a config sets a non-zero dropout.
+        tokenizer = tokenizer.to(self.device).eval()
         
         if getattr(self.config, 'pre_trained_predictor', True):
             logger.info("Loading pretrained predictor...")

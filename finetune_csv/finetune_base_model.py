@@ -122,7 +122,10 @@ class CustomKlineDataset(Dataset):
         x = window_data[self.feature_list].values.astype(np.float32)
         x_stamp = window_data[self.time_feature_list].values.astype(np.float32)
         
-        x_mean, x_std = np.mean(x, axis=0), np.std(x, axis=0)
+        # Statistics come strictly from the lookback window. Including the predict
+        # window here leaks the horizon into the scaling of its own targets.
+        past_x = x[:self.lookback_window]
+        x_mean, x_std = np.mean(past_x, axis=0), np.std(past_x, axis=0)
         x = (x - x_mean) / (x_std + 1e-5)
         x = np.clip(x, -self.clip, self.clip)
         
@@ -263,6 +266,10 @@ def train_model(model, tokenizer, device, config, save_dir, logger):
         local_rank = int(os.environ.get("LOCAL_RANK", "0"))
         model = DDP(model, device_ids=[local_rank], output_device=local_rank, find_unused_parameters=False)
 
+    # `model` is what every forward pass must go through, so DDP's autograd hooks run.
+    # `core` is the unwrapped module, used only for attribute access and saving.
+    core = model.module if use_ddp else model
+
     best_val_loss = float('inf')
     batch_idx_global = 0
     
@@ -288,12 +295,12 @@ def train_model(model, tokenizer, device, config, save_dir, logger):
             token_in = [token_seq_0[:, :-1], token_seq_1[:, :-1]]
             token_out = [token_seq_0[:, 1:], token_seq_1[:, 1:]]
             
-            logits = (model.module if use_ddp else model)(token_in[0], token_in[1], batch_x_stamp[:, :-1, :])
-            loss, s1_loss, s2_loss = (model.module if use_ddp else model).head.compute_loss(logits[0], logits[1], token_out[0], token_out[1])
+            logits = model(token_in[0], token_in[1], batch_x_stamp[:, :-1, :])
+            loss, s1_loss, s2_loss = core.head.compute_loss(logits[0], logits[1], token_out[0], token_out[1])
             
             optimizer.zero_grad()
             loss.backward()
-            torch.nn.utils.clip_grad_norm_((model.module if use_ddp else model).parameters(), max_norm=3.0)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=3.0)
             optimizer.step()
             scheduler.step()
             
@@ -323,8 +330,8 @@ def train_model(model, tokenizer, device, config, save_dir, logger):
                 token_in = [token_seq_0[:, :-1], token_seq_1[:, :-1]]
                 token_out = [token_seq_0[:, 1:], token_seq_1[:, 1:]]
                 
-                logits = (model.module if use_ddp else model)(token_in[0], token_in[1], batch_x_stamp[:, :-1, :])
-                loss, _, _ = (model.module if use_ddp else model).head.compute_loss(logits[0], logits[1], token_out[0], token_out[1])
+                logits = model(token_in[0], token_in[1], batch_x_stamp[:, :-1, :])
+                loss, _, _ = core.head.compute_loss(logits[0], logits[1], token_out[0], token_out[1])
                 
                 val_loss += loss.item()
                 val_batches += 1
@@ -356,7 +363,7 @@ def train_model(model, tokenizer, device, config, save_dir, logger):
             if rank == 0:
                 model_save_path = os.path.join(save_dir, "best_model")
                 os.makedirs(model_save_path, exist_ok=True)
-                (model.module if use_ddp else model).save_pretrained(model_save_path)
+                core.save_pretrained(model_save_path)
                 save_msg = f"Best model saved to: {model_save_path} (validation loss: {best_val_loss:.4f})"
                 logger.info(save_msg)
                 print(save_msg)
@@ -437,7 +444,10 @@ def main():
             learn_te=arch.get('learn_te', True)
         )
     
-    tokenizer = tokenizer.to(device)
+    # The tokenizer only produces targets here, it is never trained in this phase.
+    # finetune/train_predictor.py already does this; keeping the two trees in step
+    # matters as soon as a config sets a non-zero dropout.
+    tokenizer = tokenizer.to(device).eval()
     model = model.to(device)
     
     model_size = sum(p.numel() for p in model.parameters())
