@@ -29,7 +29,8 @@ class DifferentiableEntropyFunction(Function):
         grad_array = -grad_output * (torch.log(prob) + 1) / zi.numel() / ctx.K
         reord_grad = grad_array[zi.flatten()].reshape(zi.shape)
         grad_input = reord_grad.unsqueeze(-1) * zq
-        return grad_input, None, None, None, None
+        # forward() takes (zq, basis, K, eps): exactly four gradients must be returned.
+        return grad_input, None, None, None
 
 
 def codebook_entropy(zq, basis, K, eps=1e-4):
@@ -114,6 +115,9 @@ class BinarySphericalQuantizer(nn.Module):
             persample_entropy = self.get_hard_per_sample_entropy(zb_by_sample)
             cb_entropy = codebook_entropy(zq, self.basis, self.embed_dim)
             entropy_penalty = self.gamma0 * persample_entropy - self.gamma * cb_entropy
+            # The hard-entropy path has no per-group probability table; report it as absent
+            # instead of leaving the name unbound (previously an UnboundLocalError below).
+            avg_prob = None
 
         # commit loss
         commit_loss = self.beta * torch.mean(((zq.detach() - z) ** 2).sum(dim=-1))
@@ -206,7 +210,7 @@ class BinarySphericalQuantizer(nn.Module):
         q_scale = 1. / (self.embed_dim ** 0.5) if self.l2_norm else 1.
         z_q = z_q * q_scale
         if self.input_format == 'bchw':
-            h, w = int(z_q.shape[1] ** 0.5)
+            h = w = int(z_q.shape[1] ** 0.5)
             assert h * w == z_q.shape[1], 'Invalid sequence length'
             z_q = rearrange(z_q, 'b (h w) c -> b c h w', h=h)
         return z_q
@@ -216,7 +220,7 @@ class BinarySphericalQuantizer(nn.Module):
         q_scale = 1. / (self.embed_dim ** 0.5) if self.l2_norm else 1.
         z_q = z_q * q_scale
         if self.input_format == 'bchw':
-            h, w = int(z_q.shape[1] ** 0.5)
+            h = w = int(z_q.shape[1] ** 0.5)
             assert h * w == z_q.shape[1], 'Invalid sequence length'
             z_q = rearrange(z_q, 'b (h w) c -> b c h w', h=h)
         return z_q
@@ -229,7 +233,8 @@ class BSQuantizer(nn.Module):
         self.codebook_dim = s1_bits + s2_bits
         self.s1_bits = s1_bits
         self.s2_bits = s2_bits
-        self.bsq = BinarySphericalQuantizer(self.codebook_dim, beta, gamma0, gamma, zeta, group_size=group_size)
+        self.bsq = BinarySphericalQuantizer(self.codebook_dim, beta, gamma0, gamma, zeta,
+                                            input_format='blc', group_size=group_size)
 
     def bits_to_indices(self, bits):
         bits = (bits >= 0).to(torch.long)
@@ -291,13 +296,20 @@ class RotaryPositionalEmbedding(nn.Module):
         self.sin_cached = None
 
     def _update_cos_sin_cache(self, x, seq_len):
-        if seq_len != self.seq_len_cached:
+        # The cache must be keyed on device and dtype as well as length: cos_cached /
+        # sin_cached are plain attributes, so .to(device) does not move them, and a
+        # length-only key would hand back a tensor on the previous device (or in the
+        # previous dtype under autocast) and raise at the multiply below.
+        if (self.seq_len_cached != seq_len
+                or self.cos_cached is None
+                or self.cos_cached.device != x.device
+                or self.cos_cached.dtype != x.dtype):
             self.seq_len_cached = seq_len
             t = torch.arange(seq_len, device=x.device).type_as(self.inv_freq)
-            freqs = torch.einsum('i,j->ij', t, self.inv_freq)
-            emb = torch.cat((freqs, freqs), dim=-1).to(x.device)
-            self.cos_cached = emb.cos()[None, None, :, :]
-            self.sin_cached = emb.sin()[None, None, :, :]
+            freqs = torch.einsum('i,j->ij', t, self.inv_freq.to(x.device))
+            emb = torch.cat((freqs, freqs), dim=-1)
+            self.cos_cached = emb.cos()[None, None, :, :].to(device=x.device, dtype=x.dtype)
+            self.sin_cached = emb.sin()[None, None, :, :].to(device=x.device, dtype=x.dtype)
         return self.cos_cached, self.sin_cached
 
     def forward(self, q, k):
@@ -518,7 +530,7 @@ class FixedEmbedding(nn.Module):
         super(FixedEmbedding, self).__init__()
 
         w = torch.zeros(c_in, d_model).float()
-        w.require_grad = False
+        w.requires_grad = False
 
         position = torch.arange(0, c_in).float().unsqueeze(1)
         div_term = (torch.arange(0, d_model, 2).float() * -(math.log(10000.0) / d_model)).exp()
