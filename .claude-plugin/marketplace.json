@@ -1,0 +1,27 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "kronos",
+  "description": "Agent skills marketplace for Kronos",
+  "owner": {
+    "name": "shiyu-coder",
+    "url": "https://github.com/shiyu-coder"
+  },
+  "plugins": [
+    {
+      "name": "kronos",
+      "source": "./plugins/kronos",
+      "description": "Forecast financial candlesticks with the Kronos foundation model, fine-tune it on your own data, and run its web UI.",
+      "category": "development",
+      "keywords": [
+        "kronos",
+        "finance",
+        "candlestick",
+        "k-line",
+        "time-series",
+        "forecasting",
+        "foundation-model",
+        "agent-skills"
+      ]
+    }
+  ]
+}

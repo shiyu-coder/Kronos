@@ -1,0 +1,42 @@
+{
+  "name": "kronos",
+  "version": "1.0.0",
+  "description": "Forecast financial candlesticks with the Kronos foundation model, fine-tune it on your own data, and run its web UI.",
+  "author": {
+    "name": "shiyu-coder",
+    "url": "https://github.com/shiyu-coder"
+  },
+  "homepage": "https://github.com/shiyu-coder/Kronos",
+  "repository": "https://github.com/shiyu-coder/Kronos",
+  "license": "MIT",
+  "keywords": [
+    "kronos",
+    "finance",
+    "candlestick",
+    "k-line",
+    "time-series",
+    "forecasting",
+    "foundation-model",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Kronos",
+    "shortDescription": "Forecast, fine-tune and explore K-line data with Kronos",
+    "longDescription": "Kronos is an open-source foundation model for financial candlestick (K-line) sequences, trained on data from over 45 global exchanges. This plugin gives agents accurate guidance for the code in this repository: loading Kronos and its tokenizer from the Hugging Face Hub and forecasting with KronosPredictor (predict and predict_batch), fine-tuning on Qlib data or custom CSV files, and running the Flask web UI. Every parameter, column name and command in the skills is taken from the repository code.",
+    "developerName": "shiyu-coder",
+    "category": "Coding",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/shiyu-coder/Kronos",
+    "supportURL": "https://github.com/shiyu-coder/Kronos/issues",
+    "logo": "./.claude-plugin/icon.png",
+    "defaultPrompt": [
+      "Forecast the next 120 candles of my OHLCV CSV with Kronos-small.",
+      "Set up fine-tuning of Kronos on my own CSV data with finetune_csv.",
+      "Start the Kronos web UI and tell me where to put my data files."
+    ]
+  }
+}

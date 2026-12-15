@@ -1,0 +1,22 @@
+{
+  "name": "kronos",
+  "version": "1.0.0",
+  "description": "Forecast financial candlesticks with the Kronos foundation model, fine-tune it on your own data, and run its web UI.",
+  "author": {
+    "name": "shiyu-coder",
+    "url": "https://github.com/shiyu-coder"
+  },
+  "homepage": "https://github.com/shiyu-coder/Kronos",
+  "repository": "https://github.com/shiyu-coder/Kronos",
+  "license": "MIT",
+  "keywords": [
+    "kronos",
+    "finance",
+    "candlestick",
+    "k-line",
+    "time-series",
+    "forecasting",
+    "foundation-model",
+    "agent-skills"
+  ]
+}
