@@ -1238,6 +1238,12 @@ def run_comprehensive_kronos_prediction(stock_code, stock_name, data_dir, pred_d
         # 9. 创建综合市场分析报告
         market_report = create_comprehensive_market_report(enhancement_info, output_dir, stock_code)
 
+        # create_comprehensive_market_report builds the summary into its own report dict.
+        # Steps 10 and 11 below read it back off enhancement_info, so carry it across;
+        # without this the run dies with KeyError: 'analysis_summary' before the
+        # prediction CSV is written.
+        enhancement_info['analysis_summary'] = market_report['analysis_summary']
+
         # 10. 可视化结果
         print("步骤9: 生成综合版可视化图表...")
         historical_df = df.loc[-lookback:].reset_index(drop=True)

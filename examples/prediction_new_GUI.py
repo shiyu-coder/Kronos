@@ -301,16 +301,22 @@ class StockPredictorGUI:
                 result_callback=self.update_result
             )
 
+            # Tk is not thread safe and this method runs on a worker thread, so the
+            # dialogs are marshalled to the main loop the same way every other UI call
+            # in this class already is.
             if success:
                 self.update_progress("✅ 预测完成！")
-                messagebox.showinfo("完成", f"{stock_name}({stock_code})预测完成！\n图表已保存到输出目录。")
+                msg = f"{stock_name}({stock_code})预测完成！\n图表已保存到输出目录。"
+                self.root.after(0, lambda m=msg: messagebox.showinfo("完成", m))
             else:
                 self.update_progress("❌ 预测失败")
-                messagebox.showerror("错误", f"预测失败: {result}")
+                msg = f"预测失败: {result}"
+                self.root.after(0, lambda m=msg: messagebox.showerror("错误", m))
 
         except Exception as e:
             self.update_progress(f"❌ 预测过程出现错误: {str(e)}")
-            messagebox.showerror("错误", f"预测过程出现错误: {str(e)}")
+            msg = f"预测过程出现错误: {str(e)}"
+            self.root.after(0, lambda m=msg: messagebox.showerror("错误", m))
         finally:
             # 重新启用预测按钮
             self.root.after(0, lambda: self.predict_button.config(state=tk.NORMAL))
@@ -1095,7 +1101,9 @@ def apply_post_holiday_adjustment(prediction_df, future_dates, holiday_periods):
             for col in ['close', 'open', 'high', 'low']:
                 if col in adjusted_df.columns:
                     for idx in post_holiday_indices:
-                        adjusted_df.iloc[idx][col] = adjusted_df.iloc[idx][col] * (1 + effect_strength)
+                        # .iloc[idx][col] assigns into a temporary, not the frame.
+                        label = adjusted_df.index[idx]
+                        adjusted_df.loc[label, col] = adjusted_df.loc[label, col] * (1 + effect_strength)
 
     print("✅ 节后调整完成")
     return adjusted_df
@@ -1128,7 +1136,8 @@ def validate_prediction_results(historical_df, prediction_df, max_price_change=0
                     # 基于历史波动率进行修正
                     correction_factor = 0.8 + 0.4 * np.random.random()
                     corrected_price = current_price * (1 + (predicted_price / current_price - 1) * correction_factor)
-                    validated_df.iloc[i][col] = corrected_price
+                    # .iloc[i][col] assigns into a temporary, not the frame.
+                    validated_df.loc[validated_df.index[i], col] = corrected_price
 
                     print(f"⚠️  修正异常{col}价格: {predicted_price:.2f} -> {corrected_price:.2f}")
 
