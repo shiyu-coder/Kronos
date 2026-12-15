@@ -175,6 +175,10 @@ def train_tokenizer(model, device, config, save_dir, logger):
         local_rank = int(os.environ.get("LOCAL_RANK", "0"))
         model = DDP(model, device_ids=[local_rank], output_device=local_rank, find_unused_parameters=False)
 
+    # `model` is what every forward pass must go through, so DDP's autograd hooks run.
+    # `core` is the unwrapped module, used only for attribute access and saving.
+    core = model.module if use_ddp else model
+
     best_val_loss = float("inf")
     batch_idx_global = 0
     
@@ -198,7 +202,7 @@ def train_tokenizer(model, device, config, save_dir, logger):
                 end_idx = (j + 1) * (ori_batch_x.shape[0] // accumulation_steps)
                 batch_x = ori_batch_x[start_idx:end_idx]
                 
-                zs, bsq_loss, _, _ = (model.module if use_ddp else model)(batch_x)
+                zs, bsq_loss, _, _ = model(batch_x)
                 z_pre, z = zs
                 
                 recon_loss_pre = F.mse_loss(z_pre, batch_x)
@@ -210,7 +214,7 @@ def train_tokenizer(model, device, config, save_dir, logger):
                 current_batch_total_loss += loss.item()
                 loss_scaled.backward()
             
-            torch.nn.utils.clip_grad_norm_((model.module if use_ddp else model).parameters(), max_norm=2.0)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=2.0)
             optimizer.step()
             scheduler.step()
             optimizer.zero_grad()
@@ -240,7 +244,7 @@ def train_tokenizer(model, device, config, save_dir, logger):
         with torch.no_grad():
             for ori_batch_x, _ in val_loader:
                 ori_batch_x = ori_batch_x.to(device, non_blocking=True)
-                zs, _, _, _ = (model.module if use_ddp else model)(ori_batch_x)
+                zs, _, _, _ = model(ori_batch_x)
                 _, z = zs
                 val_loss_item = F.mse_loss(z, ori_batch_x)
                 
@@ -270,7 +274,7 @@ def train_tokenizer(model, device, config, save_dir, logger):
             if rank == 0:
                 model_save_path = os.path.join(save_dir, "best_model")
                 os.makedirs(model_save_path, exist_ok=True)
-                (model.module if use_ddp else model).save_pretrained(model_save_path)
+                core.save_pretrained(model_save_path)
                 save_msg = f"Best model saved to: {model_save_path} (validation loss: {best_val_loss:.4f})"
                 logger.info(save_msg)
                 print(save_msg)
