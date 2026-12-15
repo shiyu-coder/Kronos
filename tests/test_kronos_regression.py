@@ -42,6 +42,7 @@ def set_seed(seed: int) -> None:
         torch.backends.cudnn.benchmark = False
 
 
+@pytest.mark.network
 @pytest.mark.parametrize("context_len", TEST_CTX_LEN)
 def test_kronos_predictor_regression(context_len):
     set_seed(SEED)
@@ -87,7 +88,8 @@ def test_kronos_predictor_regression(context_len):
 
     np.testing.assert_allclose(obtained, expected, rtol=REL_TOLERANCE)
 
-@pytest.mark.parametrize("context_len, expected_mse", zip(MSE_CTX_LEN, MSE_EXPECTED))
+@pytest.mark.network
+@pytest.mark.parametrize("context_len, expected_mse", list(zip(MSE_CTX_LEN, MSE_EXPECTED)))
 def test_kronos_predictor_mse(context_len, expected_mse):
     set_seed(SEED)
 
