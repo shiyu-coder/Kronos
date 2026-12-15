@@ -114,8 +114,10 @@ def load_data_file(file_path):
         if 'amount' in df.columns:
             df['amount'] = pd.to_numeric(df['amount'], errors='coerce')
         
-        # Remove rows containing NaN values
-        df = df.dropna()
+        # Remove rows containing NaN values. The index must be rebuilt: downstream code
+        # mixes labels and positions (df.iloc against an index taken from df[mask].index),
+        # which only agree while the index is a gapless RangeIndex.
+        df = df.dropna().reset_index(drop=True)
         
         return df, None
         
@@ -423,8 +425,11 @@ def predict():
         if error:
             return jsonify({'error': error}), 400
         
-        if len(df) < lookback:
-            return jsonify({'error': f'Insufficient data length, need at least {lookback} rows'}), 400
+        # The window is lookback rows of context plus pred_len rows to compare against,
+        # so a file with between lookback and lookback + pred_len rows used to pass here
+        # and then fail deep inside the model with an opaque shape error.
+        if len(df) < lookback + pred_len:
+            return jsonify({'error': f'Insufficient data length, need at least {lookback + pred_len} rows, got {len(df)}'}), 400
         
         # Perform prediction
         if MODEL_AVAILABLE and predictor is not None:
@@ -464,11 +469,15 @@ def predict():
                     
                     prediction_type = f"Kronos model prediction (within selected window: first {lookback} data points for prediction, last {pred_len} data points for comparison, time span: {time_span})"
                 else:
-                    # Use latest data
+                    # No start_date: the window is taken from the beginning of the
+                    # file, so the pred_len bars that follow it can serve as the
+                    # comparison series. Called "latest data" historically, but it has
+                    # always read from the start of the file rather than the end.
                     x_df = df.iloc[:lookback][required_cols]
                     x_timestamp = df.iloc[:lookback]['timestamps']
                     y_timestamp = df.iloc[lookback:lookback+pred_len]['timestamps']
-                    prediction_type = "Kronos model prediction (latest data)"
+                    prediction_type = (f"Kronos model prediction (first {lookback} rows "
+                                       f"as context, next {pred_len} rows for comparison)")
                 
                 # Ensure timestamps are Series format, not DatetimeIndex, to avoid .dt attribute error in Kronos model
                 if isinstance(x_timestamp, pd.DatetimeIndex):
@@ -547,36 +556,21 @@ def predict():
         
         chart_json = create_prediction_chart(df, pred_df, lookback, pred_len, actual_df, historical_start_idx)
         
-        # Prepare prediction result data - fix timestamp calculation logic
-        if 'timestamps' in df.columns:
-            if start_date:
-                # Custom time period: use selected window data to calculate timestamps
-                start_dt = pd.to_datetime(start_date)
-                mask = df['timestamps'] >= start_dt
-                time_range_df = df[mask]
-                
-                if len(time_range_df) >= lookback:
-                    # Calculate prediction timestamps starting from last time point of selected window
-                    last_timestamp = time_range_df['timestamps'].iloc[lookback-1]
-                    time_diff = df['timestamps'].iloc[1] - df['timestamps'].iloc[0]
-                    future_timestamps = pd.date_range(
-                        start=last_timestamp + time_diff,
-                        periods=pred_len,
-                        freq=time_diff
-                    )
-                else:
-                    future_timestamps = []
-            else:
-                # Latest data: calculate from last time point of entire data file
-                last_timestamp = df['timestamps'].iloc[-1]
-                time_diff = df['timestamps'].iloc[1] - df['timestamps'].iloc[0]
-                future_timestamps = pd.date_range(
-                    start=last_timestamp + time_diff,
-                    periods=pred_len,
-                    freq=time_diff
-                )
+        # The predictor returns pred_df indexed by the y_timestamp it was given, which is
+        # exactly the bars these rows are forecasts for and the bars actual_data is read
+        # from. Use that index directly.
+        #
+        # It used to be recomputed here by extrapolating from df['timestamps'].iloc[-1],
+        # the end of the whole file, while the no-start_date branch predicts rows
+        # [lookback, lookback + pred_len). On a long file that labelled every prediction
+        # with a time thousands of bars after the actual bar it is compared against, in
+        # the response, in the comparison table and in the saved JSON. The step was also
+        # taken as timestamps.iloc[1] - timestamps.iloc[0], which is zero whenever the
+        # first two rows share a timestamp and then raises inside pd.date_range.
+        if isinstance(pred_df.index, pd.DatetimeIndex):
+            future_timestamps = pred_df.index
         else:
-            future_timestamps = range(len(df), len(df) + pred_len)
+            future_timestamps = pd.to_datetime(pd.Series(list(pred_df.index)))
         
         prediction_results = []
         for i, (_, row) in enumerate(pred_df.iterrows()):
