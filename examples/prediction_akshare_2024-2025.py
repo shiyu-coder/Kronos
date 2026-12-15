@@ -424,8 +424,8 @@ def main(stock_code="002354", stock_name="天娱数科", data_dir="./data", pred
         # 5. 准备输入数据
         print("步骤5: 准备输入数据...")
         # 使用最新的数据作为输入
-        x_df = df.loc[-lookback:, ['open', 'high', 'low', 'close', 'volume', 'amount']].reset_index(drop=True)
-        x_timestamp = df.loc[-lookback:, 'timestamps'].reset_index(drop=True)
+        x_df = df[['open', 'high', 'low', 'close', 'volume', 'amount']].iloc[-lookback:].reset_index(drop=True)
+        x_timestamp = df['timestamps'].iloc[-lookback:].reset_index(drop=True)
 
         # 生成未来日期（考虑节假日）
         last_historical_date = df['timestamps'].iloc[-1]
@@ -462,7 +462,7 @@ def main(stock_code="002354", stock_name="天娱数科", data_dir="./data", pred
         # 8. 可视化结果
         print("步骤8: 生成可视化图表...")
         # 使用最后一部分历史数据和预测数据
-        kline_df = df.loc[-lookback:].reset_index(drop=True)
+        kline_df = df.iloc[-lookback:].reset_index(drop=True)
         close_df, volume_df = plot_prediction_with_details(kline_df, pred_df, future_dates, stock_code, stock_name,
                                                            pred_len, output_dir)
 
