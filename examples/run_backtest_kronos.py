@@ -151,7 +151,7 @@ class KronosBacktester:
                                       np.where(combined['pred_return'] < -threshold, -1, 0))  # 卖出信号
 
         # 过滤信号：避免频繁交易
-        combined['position'] = combined['signal'].replace(to_replace=0, method='ffill').fillna(0)
+        combined['position'] = combined['signal'].replace(0, np.nan).ffill().fillna(0)
 
         return combined
 
