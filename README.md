@@ -96,7 +96,7 @@ pip install -r requirements.txt
 
 Forecasting with Kronos is straightforward using the `KronosPredictor` class. It handles data preprocessing, normalization, prediction, and inverse normalization, allowing you to get from raw data to forecasts in just a few lines of code.
 
-**Important Note**: The `max_context` for `Kronos-small` and `Kronos-base` is **512**. This is the maximum sequence length the model can process. For optimal performance, it is recommended that your input data length (i.e., `lookback`) does not exceed this limit. The `KronosPredictor` will automatically handle truncation for longer contexts.
+**Important Note**: For `Kronos-small` and `Kronos-base`, `max_context` is **512**. This limits the rolling token window passed to the forecasting model at each step. `KronosPredictor` normalizes and tokenizes the full input before applying that limit, so a longer `lookback` can increase preprocessing time and memory and change the forecast even when the last 512 rows are identical. To limit preprocessing to the most recent 512 rows, pass only those rows and their corresponding timestamps.
 
 Here is a step-by-step guide to making your first forecast.
 
