@@ -201,6 +201,14 @@ for i, pred_df in enumerate(pred_df_list):
 
 The `predict_batch` method leverages GPU parallelism for efficient processing and automatically handles normalization and denormalization for each series independently.
 
+From the repository root, try the [batch example](examples/prediction_batch_example.py) with your own CSV:
+
+```shell
+python examples/prediction_batch_example.py /path/to/market-data.csv
+```
+
+Use at least 2,120 chronological rows with `timestamps`, `open`, `high`, `low`, `close`, `volume`, and `amount` columns. The example uses five 400-row lookbacks and forecasts 120 rows for each.
+
 #### 5. Example and Visualization
 
 For a complete, runnable script that includes data loading, prediction, and plotting, please see [`examples/prediction_example.py`](examples/prediction_example.py).
