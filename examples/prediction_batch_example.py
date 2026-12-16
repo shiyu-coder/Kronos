@@ -1,7 +1,11 @@
-import pandas as pd
-import matplotlib.pyplot as plt
+import argparse
+from pathlib import Path
 import sys
-sys.path.append("../")
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from model import Kronos, KronosTokenizer, KronosPredictor
 
 
@@ -38,24 +42,27 @@ def plot_prediction(kline_df, pred_df):
     plt.show()
 
 
-# 1. Load Model and Tokenizer
-tokenizer = KronosTokenizer.from_pretrained('/home/csc/huggingface/Kronos-Tokenizer-base/')
-model = Kronos.from_pretrained("/home/csc/huggingface/Kronos-base/")
+parser = argparse.ArgumentParser(description="Run a batch forecast over five windows from a CSV.")
+parser.add_argument("csv", type=Path, help="CSV with timestamps, OHLC, volume, and amount columns")
+args = parser.parse_args()
 
-# 2. Instantiate Predictor
-predictor = KronosPredictor(model, tokenizer, device="cuda:0", max_context=512)
-
-# 3. Prepare Data
-df = pd.read_csv("./data/XSHG_5min_600977.csv")
-df['timestamps'] = pd.to_datetime(df['timestamps'])
-
+batch_size = 5
 lookback = 400
 pred_len = 120
+required_rows = batch_size * lookback + pred_len
+df = pd.read_csv(args.csv)
+if len(df) < required_rows:
+    parser.error(f"the CSV must contain at least {required_rows} rows")
+df['timestamps'] = pd.to_datetime(df['timestamps'])
+
+tokenizer = KronosTokenizer.from_pretrained("NeoQuasar/Kronos-Tokenizer-base")
+model = Kronos.from_pretrained("NeoQuasar/Kronos-base")
+predictor = KronosPredictor(model, tokenizer, max_context=512)
 
 dfs = []
 xtsp = []
 ytsp = []
-for i in range(5):
+for i in range(batch_size):
     idf = df.loc[(i*400):(i*400+lookback-1), ['open', 'high', 'low', 'close', 'volume', 'amount']]
     i_x_timestamp = df.loc[(i*400):(i*400+lookback-1), 'timestamps']
     i_y_timestamp = df.loc[(i*400+lookback):(i*400+lookback+pred_len-1), 'timestamps']
