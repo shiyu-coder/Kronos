@@ -45,7 +45,7 @@ class CustomKlineDataset(Dataset):
         self._load_and_preprocess_data()
         self._split_data_by_time()
         
-        self.n_samples = len(self.data) - self.window + 1
+        self.n_samples = max(0, len(self.data) - self.window + 1)
             
         print(f"[{data_type.upper()}] Data length: {len(self.data)}, Available samples: {self.n_samples}")
     
@@ -106,7 +106,7 @@ class CustomKlineDataset(Dataset):
     
     def __getitem__(self, idx):
         max_start = len(self.data) - self.window
-        if max_start <= 0:
+        if max_start < 0:
             raise ValueError("Data length insufficient to create samples")
         
         if self.data_type == 'train':
