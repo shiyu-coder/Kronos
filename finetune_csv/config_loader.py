@@ -102,7 +102,7 @@ class ConfigLoader:
         print("=" * 50)
         print("Current configuration:")
         print("=" * 50)
-        yaml.dump(self.config, default_flow_style=False, allow_unicode=True, indent=2)
+        print(yaml.dump(self.config, default_flow_style=False, allow_unicode=True, indent=2), end="")
         print("=" * 50)
 
 
