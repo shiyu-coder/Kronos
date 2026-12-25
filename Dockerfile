@@ -4,7 +4,7 @@ FROM python:3.11-slim-bookworm
 
 LABEL org.opencontainers.image.title="Kronos CPU" \
       org.opencontainers.image.description="CPU-only inference and regression-test image for Kronos" \
-      org.opencontainers.image.source="https://github.com/shiyu-coder/Kronos" \
+      org.opencontainers.image.source="https://github.com/rw-cmd/Kronos" \
       org.opencontainers.image.revision="67b630e67f6a18c9e9be918d9b4337c960db1e9a"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
