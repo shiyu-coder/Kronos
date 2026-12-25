@@ -1,0 +1,3 @@
+# pandas==2.2.2 and matplotlib==3.9.3 are pinned by the repository and predate
+# NumPy 2. Keep the NumPy 1.x ABI for this Python 3.11 CPU image.
+numpy==1.26.4
