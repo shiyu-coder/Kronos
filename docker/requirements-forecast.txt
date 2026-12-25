@@ -1,0 +1,7 @@
+# US exchange calendar used by scripts/forecast_stock.py to build future
+# trading-day timestamps. Versions below were tested with numpy==1.26.4 and
+# pandas==2.2.2 (see docker/constraints.txt).
+exchange-calendars==4.13.4
+korean-lunar-calendar==0.4.0
+pyluach==2.3.0
+toolz==1.2.0

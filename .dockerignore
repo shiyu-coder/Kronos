@@ -12,5 +12,6 @@ env
 build
 dist
 *.log
+outputs
 .DS_Store
 Thumbs.db

@@ -59,6 +59,9 @@ Desktop.ini
 *.log
 logs/
 
+# Generated forecasts
+outputs/
+
 # Environment
 .env
 .venv
