@@ -517,7 +517,11 @@ class KronosPredictor:
         return preds
 
     def predict(self, df, x_timestamp, y_timestamp, pred_len, T=1.0, top_k=0, top_p=0.9, sample_count=1, verbose=True):
+        """Predict future values from `df`.
 
+        Only the last `max_context` rows are used for normalization and
+        tokenization, matching the window the model actually reads.
+        """
         if not isinstance(df, pd.DataFrame):
             raise ValueError("Input must be a pandas DataFrame.")
 
@@ -540,6 +544,12 @@ class KronosPredictor:
         x = df[self.price_cols + [self.vol_col, self.amt_vol]].values.astype(np.float32)
         x_stamp = x_time_df.values.astype(np.float32)
         y_stamp = y_time_df.values.astype(np.float32)
+
+        # The model only reads the last max_context rows; using the whole input
+        # for normalization and tokenization makes lookback change the forecast
+        # even when the transformer window is identical.
+        x = x[-self.max_context:]
+        x_stamp = x_stamp[-self.max_context:]
 
         x_mean, x_std = np.mean(x, axis=0), np.std(x, axis=0)
 
