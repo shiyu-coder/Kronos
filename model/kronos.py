@@ -479,6 +479,25 @@ def calc_time_stamps(x_timestamp):
     return time_df
 
 
+def enforce_ohlc_constraints(preds: np.ndarray) -> np.ndarray:
+    """Enforce basic OHLC invariants and non-negative volume/amount on predictions.
+
+    Expects the last axis to be ordered as [open, high, low, close, volume, amount].
+    Returns a corrected copy without mutating the input array.
+    """
+    arr = np.asarray(preds)
+    if arr.shape[-1] != 6:
+        raise ValueError(f"Expected last dimension of size 6 (OHLCVA), got {arr.shape[-1]}.")
+    out = arr.copy()
+    oc_max = np.maximum(out[..., 0], out[..., 3])
+    oc_min = np.minimum(out[..., 0], out[..., 3])
+    out[..., 1] = np.maximum(out[..., 1], oc_max)
+    out[..., 2] = np.minimum(out[..., 2], oc_min)
+    out[..., 4] = np.maximum(out[..., 4], 0.0)
+    out[..., 5] = np.maximum(out[..., 5], 0.0)
+    return out
+
+
 class KronosPredictor:
 
     def __init__(self, model, tokenizer, device=None, max_context=512, clip=5):
@@ -516,7 +535,7 @@ class KronosPredictor:
         preds = preds[:, -pred_len:, :]
         return preds
 
-    def predict(self, df, x_timestamp, y_timestamp, pred_len, T=1.0, top_k=0, top_p=0.9, sample_count=1, verbose=True):
+    def predict(self, df, x_timestamp, y_timestamp, pred_len, T=1.0, top_k=0, top_p=0.9, sample_count=1, verbose=True, enforce_ohlc=False):
 
         if not isinstance(df, pd.DataFrame):
             raise ValueError("Input must be a pandas DataFrame.")
@@ -554,12 +573,14 @@ class KronosPredictor:
 
         preds = preds.squeeze(0)
         preds = preds * (x_std + 1e-5) + x_mean
+        if enforce_ohlc:
+            preds = enforce_ohlc_constraints(preds)
 
         pred_df = pd.DataFrame(preds, columns=self.price_cols + [self.vol_col, self.amt_vol], index=y_timestamp)
         return pred_df
 
 
-    def predict_batch(self, df_list, x_timestamp_list, y_timestamp_list, pred_len, T=1.0, top_k=0, top_p=0.9, sample_count=1, verbose=True):
+    def predict_batch(self, df_list, x_timestamp_list, y_timestamp_list, pred_len, T=1.0, top_k=0, top_p=0.9, sample_count=1, verbose=True, enforce_ohlc=False):
         """
         Perform parallel (batch) prediction on multiple time series. All series must have the same historical length and prediction length (pred_len).
 
@@ -573,6 +594,7 @@ class KronosPredictor:
             top_p (float): Top-p (nucleus sampling) threshold.
             sample_count (int): Number of parallel samples per series, automatically averaged internally.
             verbose (bool): Whether to display autoregressive progress.
+            enforce_ohlc (bool): If True, clamp high >= max(open, close), low <= min(open, close), and volume/amount >= 0 after denormalization.
 
         Returns:
             List[pd.DataFrame]: List of prediction results in the same order as input, each DataFrame contains
@@ -655,6 +677,8 @@ class KronosPredictor:
         pred_dfs = []
         for i in range(num_series):
             preds_i = preds[i] * (stds[i] + 1e-5) + means[i]
+            if enforce_ohlc:
+                preds_i = enforce_ohlc_constraints(preds_i)
             pred_df = pd.DataFrame(preds_i, columns=self.price_cols + [self.vol_col, self.amt_vol], index=y_timestamp_list[i])
             pred_dfs.append(pred_df)
 
