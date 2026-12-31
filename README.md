@@ -92,6 +92,17 @@ We release a family of pre-trained models with varying capacities to suit differ
 pip install -r requirements.txt
 ```
 
+### Offline inference smoke check
+
+When the tokenizer and model weights are already cached, check CPU or Apple Silicon MPS inference against the bundled test fixture without contacting Hugging Face:
+
+```shell
+python examples/prediction_offline.py
+python examples/prediction_offline.py --model base --device mps
+```
+
+If the cache is incomplete, first populate it using the regular online model-loading example below. This smoke check validates execution, finite output, shape, and timestamps, not forecast accuracy. It prints a summary and leaves the fixture and cache unchanged.
+
 ### 📈 Making Forecasts
 
 Forecasting with Kronos is straightforward using the `KronosPredictor` class. It handles data preprocessing, normalization, prediction, and inverse normalization, allowing you to get from raw data to forecasts in just a few lines of code.
